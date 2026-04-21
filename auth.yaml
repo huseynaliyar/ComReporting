@@ -1,0 +1,197 @@
+openapi: 3.0.3
+info:
+  title: Komitə Hesabat Sistemi - Autentifikasiya API (Final Master Spec)
+  version: 1.9.0
+  description: |
+    Bu sənəd sistemin yalnız uğurlu (Success Case) autentifikasiya axınlarını təsvir edir.
+    Rol modeli: komite_read, komite_write, user_read, user_write.
+
+servers:
+  - url: https://api.komite.gov.az/v1
+
+paths:
+  /auth/login:
+    post:
+      tags: [Autentifikasiya]
+      summary: Login və OTP-nin tətiklənməsi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OTP uğurla göndərildi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSuccessResponse'
+
+  /auth/resend-otp:
+    post:
+      tags: [Autentifikasiya]
+      summary: OTP kodun yenidən göndərilməsi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                pre_auth_token: {type: string, example: "v1.preauth.a7b8c9..."}
+      responses:
+        '200':
+          description: Yeni OTP uğurla göndərildi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /auth/verify-otp:
+    post:
+      tags: [Autentifikasiya]
+      summary: OTP təsdiqi və Giriş (Tokenlərin alınması)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOTPRequest'
+      responses:
+        '200':
+          description: Giriş uğurludur, profil məlumatları və tokenlər təqdim edildi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessResponse'
+
+  /auth/refresh:
+    post:
+      tags: [Autentifikasiya]
+      summary: Sessiyanın yenilənməsi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                refresh_token: {type: string, example: "v1.refresh.z1x2c3..."}
+      responses:
+        '200':
+          description: Tokenlər uğurla yeniləndi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessResponse'
+
+  /auth/forgot-password:
+    post:
+      tags: [Autentifikasiya]
+      summary: Şifrə bərpa sorğusu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                email: {type: string, format: email, example: "huseyn.m@komite.gov.az"}
+      responses:
+        '200':
+          description: Bərpa linki göndərildi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /auth/reset-password:
+    post:
+      tags: [Autentifikasiya]
+      summary: Yeni şifrənin təyini
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Şifrə uğurla yeniləndi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /auth/logout:
+    post:
+      tags: [Autentifikasiya]
+      summary: Sistemdən çıxış (Header-də JWT tələb olunur)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Sessiya sonlandırıldı. Request body boşdur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # --- REQUESTS ---
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, example: "huseynaliyar@outlook.com"}
+        password: {type: string, format: password, example: "SecurePass123!"}
+
+    VerifyOTPRequest:
+      type: object
+      required: [pre_auth_token, otp_code]
+      properties:
+        pre_auth_token: {type: string, example: "v1.preauth.a7b8c9..."}
+        otp_code: {type: string, example: "123456"}
+
+    ResetPasswordRequest:
+      type: object
+      required: [reset_token, new_password]
+      properties:
+        reset_token: {type: string, example: "v1.reset.p5o6i4..."}
+        new_password: {type: string, format: password, example: "NewStrongPass2026!"}
+
+    # --- RESPONSES ---
+    LoginSuccessResponse:
+      type: object
+      properties:
+        pre_auth_token: {type: string}
+        message: {type: string, example: "OTP kod email ünvanınıza göndərildi."}
+        expires_in: {type: integer, example: 180}
+
+    AuthSuccessResponse:
+      type: object
+      properties:
+        access_token: {type: string}
+        refresh_token: {type: string}
+        token_type: {type: string, example: "Bearer"}
+        expires_in: {type: integer, example: 1800}
+        user:
+          type: object
+          properties:
+            id: {type: integer, example: 101}
+            full_name: {type: string, example: "Hüseyn Məmmədli"}
+            role:
+              type: string
+              enum: [komite_read, komite_write, user_read, user_write]
+              example: "komite_write"
+
+    MessageResponse:
+      type: object
+      properties:
+        message: {type: string, example: "Əməliyyat uğurla tamamlandı."}
+        status: {type: string, example: "SUCCESS"}
